@@ -38,7 +38,7 @@ func NewServer(logFile *log.Logger) *Server {
 	mux := http.NewServeMux()
 	// 3. Зарегистрируйте ваши хендлеры в http-роутере
 	mux.HandleFunc("/", handlers.HandleReturningHTML)
-	mux.HandleFunc("/time", handlers.HandleConvertFile)
+	mux.HandleFunc("/upload", handlers.HandleConvertFile)
 
 	// 4. Создайте экземпляр структуры http.Server
 	server := &http.Server{
