@@ -94,11 +94,11 @@ func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// создаём тектовый файл
+	// создаём текстовый файл
 	fileDownloadedName := "Morse.txt"
 	dst, err := root.Create(fileDownloadedName)
 	if err != nil {
-		http.Error(w, "ошибка при очистке содержимого файла", http.StatusInternalServerError)
+		http.Error(w, "ошибка создании файла", http.StatusInternalServerError)
 		return
 	}
 
