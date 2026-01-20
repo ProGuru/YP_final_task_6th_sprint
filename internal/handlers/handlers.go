@@ -1,13 +1,11 @@
 package handlers
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/Yandex-Practicum/go1fl-sprint6-final/internal/service"
 )
@@ -54,7 +52,20 @@ func HandleReturningHTML(w http.ResponseWriter, r *http.Request) {
 }
 
 // Второй хендлер для эндпоинта /upload должен выполнять следующие действия:
+/*
+Парсить html-форму из файла index.html.
+Получить файл из формы (не забудьте его закрыть).
+Прочитать данные из файла.
+Передать эти данные в функцию автоопределения из пакета service, которую вы создали, чтобы получить переконвертируемую строку.
+Создать локальный файл. Эта операция обычно небезопасна и так делать не рекомендуется, но в рамках нашего задания хотелось бы более наглядного результата, поэтому мы решились на этот шаг, ради видимого результата. А вообще, обычно используют временные файлы.
+Записать в локальный файл результат конвертации строки. Для генерации имени файла вы можете использовать время с помощью time.Now().UTC().String(). Чтобы получить расширения файла, используйте filepath.Ext().
+Вернуть результат конвертации строки.
+*/
 func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "принимаются только POST запросы", http.StatusBadRequest)
+		return
+	}
 	// разбор данных формы
 	r.ParseMultipartForm(10 << 20) // 10 MB
 
@@ -76,40 +87,29 @@ func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer root.Close()
 
-	// создаём файл с конвертированным значением
-	fileDownloadedName := time.Now().UTC().String() + ".txt"
-	dst, err := root.Create(fileDownloadedName)
-	if err != nil {
-		http.Error(w, "ошибка при создании файла", http.StatusInternalServerError)
-		return
-	}
-	defer dst.Close()
-
-	// копируем содержимое загруженного файла в новый файл
-	_, err = io.Copy(dst, file)
-	if err != nil {
-		http.Error(w, "ошибка при записи файла", http.StatusInternalServerError)
-		return
-	}
-
 	// считываем информацию из нового файла в буфер
-	data, err := os.ReadFile(fileDownloadedName)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	data, err := io.ReadAll(file)
+	if err != nil {
 		http.Error(w, "ошибка при считывании информации из файла", http.StatusInternalServerError)
 		return
 	}
 
-	// записываем в созданный файл результат конвертации
-	dst, err = root.Create(fileDownloadedName) // удаляем содержимое файла
+	// создаём тектовый файл
+	fileDownloadedName := "Morse.txt"
+	dst, err := root.Create(fileDownloadedName)
 	if err != nil {
 		http.Error(w, "ошибка при очистке содержимого файла", http.StatusInternalServerError)
 		return
 	}
+
+	// конвертируем строку
 	converterText, err := service.MorseConvert(string(data))
 	if err != nil {
 		http.Error(w, "ошибка при конвертации файла", http.StatusInternalServerError)
 		return
 	}
+
+	// записываем в созданный файл результат конвертации
 	_, err = dst.WriteString(converterText)
 	if err != nil {
 		http.Error(w, "ошибка при записи конвертированного значения в файл", http.StatusInternalServerError)
@@ -117,20 +117,14 @@ func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// устанавливаем заголовки для скачивания
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileDownloadedName)
-	// можно указать нужный тип файла
-	w.Header().Set("Content-Type", "text/html")
 	fileStat, err := dst.Stat()
 	if err != nil {
 		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("Content-Disposition", "attachment; filename="+fileDownloadedName)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Length", fmt.Sprint(fileStat.Size()))
 
-	// копируем содержимое файла в ответ
-	_, err = io.Copy(w, dst)
-	if err != nil {
-		http.Error(w, "ошибка при отправке файла", http.StatusInternalServerError)
-		return
-	}
+	w.Write([]byte(converterText))
 }
