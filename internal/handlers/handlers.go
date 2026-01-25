@@ -63,7 +63,7 @@ func HandleReturningHTML(w http.ResponseWriter, r *http.Request) {
 */
 func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "принимаются только POST запросы", http.StatusBadRequest)
+		http.Error(w, "принимаются только POST запросы", http.StatusMethodNotAllowed)
 		return
 	}
 	// разбор данных формы
@@ -72,7 +72,7 @@ func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 	// получаем файл из формы
 	file, _, err := r.FormFile("myFile") // возвращает файл с указанным ключом
 	if err != nil {
-		http.Error(w, "ошибка при получении файла", http.StatusBadRequest)
+		http.Error(w, "ошибка при получении файла", http.StatusInternalServerError)
 		return
 	}
 	// закрываем файл
@@ -126,5 +126,9 @@ func HandleConvertFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Length", fmt.Sprint(fileStat.Size()))
 
-	w.Write([]byte(converterText))
+	_, err = w.Write([]byte(converterText))
+	if err != nil {
+		http.Error(w, "не удалось записать текст в тело ответа", http.StatusInternalServerError)
+		return
+	}
 }
